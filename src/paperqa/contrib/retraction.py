@@ -11,8 +11,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 RETRACTION_WARNING_TAG = "[RETRACTED PAPER WARNING]"
+_IS_RETRACTED_ATTR = "is_retracted"
+_RETRACTION_WARN_ATTR = "retraction_warning"
 
-DOI_PATTERN = re.compile(r"10\.\d{4,9}/[-._;()/:A-Za-z0-9]+")
+DOI_PATTERN = re.compile(r"10\.\d{4,9}/[^\s\"'<>,;:]+")
 
 URL_PREFIXES_TO_REMOVE = (
     "https://doi.org/",
@@ -58,11 +60,19 @@ LANDMARK_RETRACTED_DOIS: set[str] = {
 
 
 def clean_doi(raw_doi: str) -> str:
-    """Normalize a DOI string by removing URL prefixes, whitespace, and lowercasing."""
+    """Normalize a DOI string by removing URL prefixes, surrounding punctuation, and lowercasing."""
     cleaned = raw_doi.strip()
     for prefix in URL_PREFIXES_TO_REMOVE:
         if cleaned.lower().startswith(prefix):
             cleaned = cleaned[len(prefix) :].strip()
+    # Strip trailing citation punctuation while preserving characters within valid DOIs
+    while cleaned and cleaned[-1] in ".,;:\"'>":
+        cleaned = cleaned[:-1].strip()
+    # Handle unmatched trailing parentheses/brackets that might arise from citations
+    if cleaned.endswith(")") and cleaned.count(")") > cleaned.count("("):
+        cleaned = cleaned[:-1].strip()
+    if cleaned.endswith("]") and cleaned.count("]") > cleaned.count("["):
+        cleaned = cleaned[:-1].strip()
     return cleaned.lower()
 
 
@@ -76,7 +86,7 @@ def is_retracted_doi(
 
     Args:
         doi: The DOI string to check (can be raw DOI or DOI URL).
-        custom_dois: Optional set/collection of additional retracted DOIs.
+        custom_dois: Optional collection of additional retracted DOIs.
         hook: Optional callable hook taking the cleaned DOI and returning bool.
         include_landmarks: Whether to check the built-in landmark retracted DOIs catalog.
 
@@ -87,30 +97,42 @@ def is_retracted_doi(
     if hook is not None and hook(cleaned):
         return True
     if custom_dois:
-        normalized_custom = {clean_doi(d) for d in custom_dois}
-        if cleaned in normalized_custom:
+        if cleaned in custom_dois:
             return True
+        for d in custom_dois:
+            if clean_doi(d) == cleaned:
+                return True
     return bool(include_landmarks and cleaned in LANDMARK_RETRACTED_DOIS)
 
 
 def extract_doi_from_target(item: Any) -> str | None:
     """Extract a cleaned DOI from a string, Doc, DocDetails, or Text."""
     if isinstance(item, str):
+        cleaned = clean_doi(item)
+        if cleaned.startswith("10.") and "/" in cleaned:
+            return cleaned
         match = DOI_PATTERN.search(item)
         if match:
             return clean_doi(match.group(0))
-        return clean_doi(item) if "10." in item else None
+        return None
 
     # Check doc object or text.doc
     doc = getattr(item, "doc", item)
-    for field in ("doi", "citation", "docname"):
+    # 1. Direct metadata fields: doi and doi_url (preserve full suffixes like +supplement)
+    for field in ("doi", "doi_url"):
         val = getattr(doc, field, None)
-        if isinstance(val, str):
+        if isinstance(val, str) and val.strip():
+            cleaned = clean_doi(val)
+            if cleaned.startswith("10.") and "/" in cleaned:
+                return cleaned
+
+    # 2. Free-text citation and docname fallbacks via regex
+    for field in ("citation", "docname"):
+        val = getattr(doc, field, None)
+        if isinstance(val, str) and val.strip():
             match = DOI_PATTERN.search(val)
             if match:
                 return clean_doi(match.group(0))
-            if field == "doi" and val.strip():
-                return clean_doi(val)
     return None
 
 
@@ -182,12 +204,12 @@ class RetractionFilter:
 
         doi = extract_doi_from_target(item)
         if doi:
-            return is_retracted_doi(
-                doi,
-                custom_dois=self.custom_dois,
-                hook=self.is_retracted_hook,
-                include_landmarks=self.include_landmarks,
-            )
+            if self.is_retracted_hook is not None and self.is_retracted_hook(doi):
+                return True
+            if doi in self.custom_dois:
+                return True
+            if self.include_landmarks and doi in LANDMARK_RETRACTED_DOIS:
+                return True
         return False
 
     def filter_texts(
@@ -210,8 +232,8 @@ class RetractionFilter:
                     warned_t = t.model_copy(deep=True)
                     if not warned_t.text.startswith(RETRACTION_WARNING_TAG):
                         warned_t.text = f"{RETRACTION_WARNING_TAG} {warned_t.text}"
-                    warned_t.is_retracted = True
-                    warned_t.retraction_warning = RETRACTION_WARNING_TAG
+                    setattr(warned_t, _IS_RETRACTED_ATTR, True)
+                    setattr(warned_t, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG)
                     output.append(warned_t)
                     continue
             output.append(t)
@@ -235,10 +257,10 @@ class RetractionFilter:
                         warned_c.context = f"{RETRACTION_WARNING_TAG} {warned_c.context}"
                     if not warned_c.text.text.startswith(RETRACTION_WARNING_TAG):
                         warned_c.text.text = f"{RETRACTION_WARNING_TAG} {warned_c.text.text}"
-                    warned_c.is_retracted = True
-                    warned_c.retraction_warning = RETRACTION_WARNING_TAG
-                    warned_c.text.is_retracted = True
-                    warned_c.text.retraction_warning = RETRACTION_WARNING_TAG
+                    setattr(warned_c, _IS_RETRACTED_ATTR, True)
+                    setattr(warned_c, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG)
+                    setattr(warned_c.text, _IS_RETRACTED_ATTR, True)
+                    setattr(warned_c.text, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG)
                     output.append(warned_c)
                     continue
             output.append(c)

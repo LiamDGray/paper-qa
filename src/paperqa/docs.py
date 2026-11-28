@@ -30,7 +30,7 @@ from paperqa.llms import (
 )
 from paperqa.prompts import CANNOT_ANSWER_PHRASE, EMPTY_CONTEXTS
 from paperqa.readers import read_doc
-from paperqa.settings import MaybeSettings, get_settings
+from paperqa.settings import MaybeSettings, Settings, get_settings
 from paperqa.types import Doc, DocDetails, DocKey, PQASession, Text
 from paperqa.utils import (
     citation_to_docname,
@@ -490,6 +490,58 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
         matches = [m for m in matches if m.doc.dockey not in self.deleted_dockeys]
         return matches[:k]
 
+    async def _retrieve_matches(
+        self,
+        query: str,
+        target_k: int,
+        evidence_settings: Settings,
+        embedding_model: EmbeddingModel | None,
+        partitioning_fn: Callable[[Embeddable], int] | None,
+        retraction_filter: RetractionFilter | None,
+    ) -> list[Text]:
+        if not evidence_settings.answer.evidence_retrieval:
+            matches = self.texts
+            if retraction_filter is not None:
+                matches = retraction_filter.apply_to_matches(matches)
+            return matches[:target_k]
+
+        if retraction_filter is not None and retraction_filter.action == "drop":
+            total_candidates = max(len(self.texts_index), len(self.texts))
+            matches: list[Text] = []
+            fetch_multiplier = 1
+            while len(matches) < target_k:
+                request_k = (
+                    min(target_k * fetch_multiplier * 2, total_candidates)
+                    if total_candidates > 0
+                    else target_k * 2
+                )
+                raw_matches = await self.retrieve_texts(
+                    query,
+                    request_k,
+                    evidence_settings,
+                    embedding_model,
+                    partitioning_fn=partitioning_fn,
+                )
+                total_candidates = max(
+                    total_candidates, len(self.texts_index), len(raw_matches)
+                )
+                matches = retraction_filter.apply_to_matches(raw_matches)
+                if len(raw_matches) >= total_candidates or len(raw_matches) < request_k:
+                    break
+                fetch_multiplier *= 2
+            return matches[:target_k]
+
+        matches = await self.retrieve_texts(
+            query,
+            target_k,
+            evidence_settings,
+            embedding_model,
+            partitioning_fn=partitioning_fn,
+        )
+        if retraction_filter is not None:
+            matches = retraction_filter.apply_to_matches(matches)
+        return matches[:target_k]
+
     async def aget_evidence(  # noqa: PLR0912
         self,
         query: PQASession | str,
@@ -523,25 +575,14 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
         if summary_llm_model is None:
             summary_llm_model = evidence_settings.get_summary_llm()
 
-        if answer_config.evidence_retrieval:
-            matches = await self.retrieve_texts(
-                session.question,
-                answer_config.evidence_k,
-                evidence_settings,
-                embedding_model,
-                partitioning_fn=partitioning_fn,
-            )
-        else:
-            matches = self.texts
-
-        matches = (
-            matches[: answer_config.evidence_k]
-            if answer_config.evidence_retrieval
-            else matches
+        matches = await self._retrieve_matches(
+            query=session.question,
+            target_k=answer_config.evidence_k,
+            evidence_settings=evidence_settings,
+            embedding_model=embedding_model,
+            partitioning_fn=partitioning_fn,
+            retraction_filter=retraction_filter,
         )
-
-        if retraction_filter is not None:
-            matches = retraction_filter.apply_to_matches(matches)
 
         prompt_templates = None
         if not answer_config.evidence_skip_summary:
@@ -598,6 +639,8 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
                 if c not in session.contexts
             }
         )
+        if retraction_filter is not None and session.contexts:
+            session.contexts = retraction_filter.apply_to_contexts(session.contexts)
         return session
 
     async def aquery(

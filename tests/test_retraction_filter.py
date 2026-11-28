@@ -9,7 +9,7 @@ from paperqa.contrib.retraction import (
 )
 from paperqa.docs import Docs
 from paperqa.settings import Settings
-from paperqa.types import Context, DocDetails, PQASession, Text
+from paperqa.types import Context, Doc, DocDetails, PQASession, Text
 
 WAKEFIELD_DOI = "10.1016/S0140-6736(97)11096-0"
 SURGISPHERE_DOI = "10.1016/S0140-6736(20)31180-6"
@@ -255,3 +255,83 @@ async def test_evidence_retrieval_filters_preexisting_session_contexts() -> None
 
     updated_session = await docs.aget_evidence(session, settings=settings)
     assert len(updated_session.contexts) == 0
+
+
+def test_doi_extraction_trailing_punctuation_and_doi_url() -> None:
+    # Trailing punctuation in citation (Copilot Issue 3)
+    raw_citation = "Wakefield et al. (1998). Lancet; doi:10.1016/S0140-6736(97)11096-0."
+    doc_punct = Doc(
+        docname="punct_doc",
+        dockey="punct_doc",
+        citation=raw_citation,
+    )
+    rf = RetractionFilter()
+    assert rf.is_retracted(raw_citation) is True
+    assert rf.is_retracted(doc_punct) is True
+
+    # Suffix preservation with non-standard characters and doi_url metadata (Copilot Issue 4)
+    custom_doi = "10.1234/paper+supplement"
+    doc_url = DocDetails(
+        docname="supplement_doc",
+        dockey="supplement_doc",
+        doi_url=f"https://doi.org/{custom_doi}",
+    )
+    rf_custom = RetractionFilter(custom_dois=[custom_doi])
+    assert rf_custom.is_retracted(doc_url) is True
+    assert rf_custom.is_retracted(custom_doi) is True
+
+
+def test_custom_dois_constant_time_set_lookup() -> None:
+    # Constant-time set check without repeated O(N) normalization (Copilot Issue 5)
+    custom_dois = {f"10.1234/paper-{i}" for i in range(100)}
+    rf = RetractionFilter(custom_dois=custom_dois)
+    assert rf.is_retracted("10.1234/paper-42") is True
+    assert rf.is_retracted("10.1234/paper-999") is False
+
+
+@pytest.mark.asyncio
+async def test_evidence_retrieval_refills_dropped_candidates() -> None:
+    # When evidence_k=1 and top result is retracted, candidate selection refilled
+    # eligible match instead of returning empty results (Copilot Issue 6)
+    doc_retracted = DocDetails(
+        docname="wakefield1998",
+        dockey="wakefield1998",
+        citation="Wakefield et al. Lancet 1998.",
+        doi=WAKEFIELD_DOI,
+    )
+    doc_eligible = DocDetails(
+        docname="clean2020",
+        dockey="clean2020",
+        citation="Clean Author et al. 2020.",
+        doi=VALID_DOI,
+    )
+    text_retracted = Text(
+        text="Discredited claim about vaccines and autism in children.",
+        name="wakefield1998-0",
+        doc=doc_retracted,
+    )
+    text_eligible = Text(
+        text="Vaccines and autism extensive epidemiological study findings.",
+        name="clean2020-0",
+        doc=doc_eligible,
+    )
+
+    docs = Docs(
+        docs={
+            doc_retracted.dockey: doc_retracted,
+            doc_eligible.dockey: doc_eligible,
+        },
+        texts=[text_retracted, text_eligible],
+        docnames={doc_retracted.docname, doc_eligible.docname},
+    )
+
+    settings = Settings()
+    settings.answer.evidence_k = 1
+    settings.answer.evidence_skip_summary = True
+    settings.answer.evidence_retrieval = False
+    settings.evidence_retraction_filter = True
+    settings.retraction_action = "drop"
+
+    session = await docs.aget_evidence("vaccines autism", settings=settings)
+    assert len(session.contexts) == 1
+    assert session.contexts[0].text.name == text_eligible.name
