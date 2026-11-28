@@ -542,7 +542,7 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
             matches = retraction_filter.apply_to_matches(matches)
         return matches[:target_k]
 
-    async def aget_evidence(  # noqa: PLR0912
+    async def aget_evidence(
         self,
         query: PQASession | str,
         settings: MaybeSettings = None,
@@ -632,13 +632,7 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
         ]
         if retraction_filter is not None:
             new_contexts = retraction_filter.apply_to_contexts(new_contexts)
-        session.contexts += list(
-            {
-                c
-                for c in new_contexts
-                if c not in session.contexts
-            }
-        )
+        session.contexts += list({c for c in new_contexts if c not in session.contexts})
         if retraction_filter is not None and session.contexts:
             session.contexts = retraction_filter.apply_to_contexts(session.contexts)
         return session

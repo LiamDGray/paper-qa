@@ -32,7 +32,7 @@ LANDMARK_RETRACTED_DOIS: set[str] = {
     "10.1016/s0140-6736(20)31180-6",
     # Mehra et al. (NEJM 2020) - Surgisphere cardiovascular disease COVID-19
     "10.1056/nejmoa2012410",
-    # Obokata et al. (Nature 2014) - STAP stem cells
+    # Obokata et al. (Nature 2014) - stimulus-triggered pluripotency stem cells
     "10.1038/nature12968",
     "10.1038/nature12969",
     # Hwang Woo-suk et al. (Science 2004, 2005) - Human embryonic stem cells
@@ -147,7 +147,7 @@ class RetractionFilter:
         include_landmarks: bool = True,
     ) -> None:
         self.action: Literal["drop", "warn"] = action
-        self.custom_dois: set[str] = {clean_doi(d) for d in (custom_dois or ())}
+        self.custom_dois: set[str] = {clean_doi(d) for d in custom_dois or ()}
         self.is_retracted_hook = is_retracted_hook
         self.include_landmarks = include_landmarks
 
@@ -159,9 +159,8 @@ class RetractionFilter:
         )
         answer_config = getattr(settings, "answer", None)
         if answer_config is not None:
-            evidence_retraction_filter = (
-                evidence_retraction_filter
-                or getattr(answer_config, "evidence_retraction_filter", False)
+            evidence_retraction_filter = evidence_retraction_filter or getattr(
+                answer_config, "evidence_retraction_filter", False
             )
 
         if not evidence_retraction_filter:
@@ -254,13 +253,19 @@ class RetractionFilter:
                 if chosen_action == "warn":
                     warned_c = c.model_copy(deep=True)
                     if not warned_c.context.startswith(RETRACTION_WARNING_TAG):
-                        warned_c.context = f"{RETRACTION_WARNING_TAG} {warned_c.context}"
+                        warned_c.context = (
+                            f"{RETRACTION_WARNING_TAG} {warned_c.context}"
+                        )
                     if not warned_c.text.text.startswith(RETRACTION_WARNING_TAG):
-                        warned_c.text.text = f"{RETRACTION_WARNING_TAG} {warned_c.text.text}"
+                        warned_c.text.text = (
+                            f"{RETRACTION_WARNING_TAG} {warned_c.text.text}"
+                        )
                     setattr(warned_c, _IS_RETRACTED_ATTR, True)
                     setattr(warned_c, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG)
                     setattr(warned_c.text, _IS_RETRACTED_ATTR, True)
-                    setattr(warned_c.text, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG)
+                    setattr(
+                        warned_c.text, _RETRACTION_WARN_ATTR, RETRACTION_WARNING_TAG
+                    )
                     output.append(warned_c)
                     continue
             output.append(c)
