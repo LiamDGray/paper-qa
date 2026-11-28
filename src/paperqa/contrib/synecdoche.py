@@ -222,8 +222,8 @@ class AntiSynecdocheFilter:
                     warned_t = t.model_copy(deep=True)
                     if not warned_t.text.startswith(BOOK_REVIEW_WARNING_TAG):
                         warned_t.text = f"{BOOK_REVIEW_WARNING_TAG} {warned_t.text}"
-                    warned_t.is_book_review = True
-                    warned_t.synecdoche_warning = BOOK_REVIEW_WARNING_TAG
+                    setattr(warned_t, "is_book_review", True)
+                    setattr(warned_t, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
                     output.append(warned_t)
                     continue
             output.append(t)
@@ -251,10 +251,10 @@ class AntiSynecdocheFilter:
                         warned_c.text.text = (
                             f"{BOOK_REVIEW_WARNING_TAG} {warned_c.text.text}"
                         )
-                    warned_c.is_book_review = True
-                    warned_c.synecdoche_warning = BOOK_REVIEW_WARNING_TAG
-                    warned_c.text.is_book_review = True
-                    warned_c.text.synecdoche_warning = BOOK_REVIEW_WARNING_TAG
+                    setattr(warned_c, "is_book_review", True)
+                    setattr(warned_c, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
+                    setattr(warned_c.text, "is_book_review", True)
+                    setattr(warned_c.text, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
                     output.append(warned_c)
                     continue
             output.append(c)
