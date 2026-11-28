@@ -269,9 +269,7 @@ class FastContextExtractor:
         """Tokenize text into lowercase alphanumeric tokens."""
         return [m.group(0).lower() for m in self._token_pattern.finditer(text)]
 
-    def score_sentence(
-        self, query_tokens: list[str], sent_tokens: list[str]
-    ) -> float:
+    def score_sentence(self, query_tokens: list[str], sent_tokens: list[str]) -> float:
         """Score a sentence against query tokens using late-interaction (MaxSim) matching."""
         if not query_tokens or not sent_tokens:
             return 0.0

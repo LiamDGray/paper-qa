@@ -37,9 +37,7 @@ def test_score_sentence_token_overlap_late_interaction():
     s2_tokens = extractor.tokenize(
         "Background details on unrelated cellular sequencing protocols."
     )
-    s3_tokens = extractor.tokenize(
-        "Editing efficiency was observed at modest levels."
-    )
+    s3_tokens = extractor.tokenize("Editing efficiency was observed at modest levels.")
 
     score_s1 = extractor.score_sentence(query_tokens, s1_tokens)
     score_s2 = extractor.score_sentence(query_tokens, s2_tokens)
@@ -101,13 +99,22 @@ def test_clamped_sentence_window_centering():
 
 def test_preserves_short_chunks_unchanged():
     short_chunk_1 = "Only a single sentence in this chunk."
-    assert extract_evidence_context("question", short_chunk_1, max_sentences=3) == short_chunk_1
+    assert (
+        extract_evidence_context("question", short_chunk_1, max_sentences=3)
+        == short_chunk_1
+    )
 
     short_chunk_2 = "Sentence one here. Sentence two here."
-    assert extract_evidence_context("question", short_chunk_2, max_sentences=3) == short_chunk_2
+    assert (
+        extract_evidence_context("question", short_chunk_2, max_sentences=3)
+        == short_chunk_2
+    )
 
     short_chunk_3 = "Sentence one! Sentence two? Sentence three."
-    assert extract_evidence_context("question", short_chunk_3, max_sentences=3) == short_chunk_3
+    assert (
+        extract_evidence_context("question", short_chunk_3, max_sentences=3)
+        == short_chunk_3
+    )
 
 
 def test_reduces_length_on_long_chunks_and_retains_evidence():
@@ -139,7 +146,9 @@ def test_reduces_length_on_long_chunks_and_retains_evidence():
     assert reduction >= 0.50, f"Expected >= 50% reduction, got {reduction:.2%}"
 
     # Assert key evidence is preserved
-    assert "catalyst formulation Alpha-7 achieved an exceptional 99.4% yield" in extracted
+    assert (
+        "catalyst formulation Alpha-7 achieved an exceptional 99.4% yield" in extracted
+    )
 
 
 def test_settings_fast_context_prefilter_defaults_and_overrides():

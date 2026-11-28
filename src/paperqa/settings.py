@@ -870,23 +870,16 @@ class Settings(BaseSettings):
                 self.answer.evidence_fast_context_prefilter
             )
         if (
-            self.fast_context_max_sentences
-            != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+            self.fast_context_max_sentences != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
             and self.answer.fast_context_max_sentences
             == DEFAULT_FAST_CONTEXT_MAX_SENTENCES
         ):
-            self.answer.fast_context_max_sentences = (
-                self.fast_context_max_sentences
-            )
+            self.answer.fast_context_max_sentences = self.fast_context_max_sentences
         elif (
-            self.answer.fast_context_max_sentences
-            != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
-            and self.fast_context_max_sentences
-            == DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+            self.answer.fast_context_max_sentences != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+            and self.fast_context_max_sentences == DEFAULT_FAST_CONTEXT_MAX_SENTENCES
         ):
-            self.fast_context_max_sentences = (
-                self.answer.fast_context_max_sentences
-            )
+            self.fast_context_max_sentences = self.answer.fast_context_max_sentences
         return self
 
     @computed_field  # type: ignore[prop-decorator]
