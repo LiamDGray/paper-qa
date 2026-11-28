@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 BOOK_REVIEW_WARNING_TAG = "[BOOK REVIEW / COMMENTARY WARNING]"
+_IS_BOOK_REVIEW_ATTR = "is_book_review"
+_SYNECDOCHE_WARN_ATTR = "synecdoche_warning"
 
 BOOK_REVIEW_TITLE_PATTERNS = [
     # Book Review(s) / Reviewed / Notes / Forum prefix
@@ -222,8 +224,8 @@ class AntiSynecdocheFilter:
                     warned_t = t.model_copy(deep=True)
                     if not warned_t.text.startswith(BOOK_REVIEW_WARNING_TAG):
                         warned_t.text = f"{BOOK_REVIEW_WARNING_TAG} {warned_t.text}"
-                    setattr(warned_t, "is_book_review", True)
-                    setattr(warned_t, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
+                    setattr(warned_t, _IS_BOOK_REVIEW_ATTR, True)
+                    setattr(warned_t, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG)
                     output.append(warned_t)
                     continue
             output.append(t)
@@ -251,10 +253,10 @@ class AntiSynecdocheFilter:
                         warned_c.text.text = (
                             f"{BOOK_REVIEW_WARNING_TAG} {warned_c.text.text}"
                         )
-                    setattr(warned_c, "is_book_review", True)
-                    setattr(warned_c, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
-                    setattr(warned_c.text, "is_book_review", True)
-                    setattr(warned_c.text, "synecdoche_warning", BOOK_REVIEW_WARNING_TAG)
+                    setattr(warned_c, _IS_BOOK_REVIEW_ATTR, True)
+                    setattr(warned_c, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG)
+                    setattr(warned_c.text, _IS_BOOK_REVIEW_ATTR, True)
+                    setattr(warned_c.text, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG)
                     output.append(warned_c)
                     continue
             output.append(c)
