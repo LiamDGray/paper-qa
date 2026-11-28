@@ -588,13 +588,7 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
         ]
         if synecdoche_filter is not None:
             new_contexts = synecdoche_filter.apply_to_contexts(new_contexts)
-        session.contexts += list(
-            {
-                c
-                for c in new_contexts
-                if c not in session.contexts
-            }
-        )
+        session.contexts += list({c for c in new_contexts if c not in session.contexts})
         return session
 
     async def aquery(

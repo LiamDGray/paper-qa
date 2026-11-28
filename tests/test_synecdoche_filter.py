@@ -29,7 +29,9 @@ def test_is_book_review_detected_patterns() -> None:
         "Thinking, Fast and Slow (Book Review)",
     ]
     for title in review_titles:
-        assert is_book_review(title), f"Expected '{title}' to be detected as book review"
+        assert is_book_review(
+            title
+        ), f"Expected '{title}' to be detected as book review"
 
 
 def test_genuine_monographs_not_flagged() -> None:
@@ -44,7 +46,9 @@ def test_genuine_monographs_not_flagged() -> None:
         "The Structure of Scientific Revolutions",
     ]
     for title in genuine_titles:
-        assert not is_book_review(title), f"Expected '{title}' NOT to be detected as book review"
+        assert not is_book_review(
+            title
+        ), f"Expected '{title}' NOT to be detected as book review"
 
 
 def test_is_book_review_citation_detection() -> None:
@@ -203,8 +207,7 @@ async def test_evidence_retrieval_synecdoche_action_warn() -> None:
     assert BOOK_REVIEW_WARNING_TAG in review_context.text.text
     assert getattr(review_context, "is_book_review", False) is True
     assert (
-        getattr(review_context, "synecdoche_warning", None)
-        == BOOK_REVIEW_WARNING_TAG
+        getattr(review_context, "synecdoche_warning", None) == BOOK_REVIEW_WARNING_TAG
     )
 
 

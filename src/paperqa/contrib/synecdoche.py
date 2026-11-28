@@ -148,9 +148,8 @@ class AntiSynecdocheFilter:
         )
         answer_config = getattr(settings, "answer", None)
         if answer_config is not None:
-            evidence_synecdoche_filter = (
-                evidence_synecdoche_filter
-                or getattr(answer_config, "evidence_synecdoche_filter", False)
+            evidence_synecdoche_filter = evidence_synecdoche_filter or getattr(
+                answer_config, "evidence_synecdoche_filter", False
             )
 
         if not evidence_synecdoche_filter:
