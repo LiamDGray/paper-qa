@@ -9,7 +9,7 @@ from paperqa.contrib.retraction import (
 )
 from paperqa.docs import Docs
 from paperqa.settings import Settings
-from paperqa.types import DocDetails, Text
+from paperqa.types import Context, DocDetails, PQASession, Text
 
 WAKEFIELD_DOI = "10.1016/S0140-6736(97)11096-0"
 SURGISPHERE_DOI = "10.1016/S0140-6736(20)31180-6"
@@ -225,3 +225,33 @@ async def test_evidence_retrieval_retraction_filter_disabled_by_default() -> Non
     assert len(session.contexts) == 1
     assert "[RETRACTED PAPER WARNING]" not in session.contexts[0].context
     assert getattr(session.contexts[0], "is_retracted", None) is None
+
+
+@pytest.mark.asyncio
+async def test_evidence_retrieval_filters_preexisting_session_contexts() -> None:
+    doc_retracted = DocDetails(
+        docname="wakefield1998",
+        dockey="wakefield1998",
+        citation="Wakefield et al. Lancet 1998",
+        doi=WAKEFIELD_DOI,
+    )
+    text_retracted = Text(
+        text="Discredited claim about vaccines and autism.",
+        name="wakefield1998-0",
+        doc=doc_retracted,
+    )
+    existing_context = Context(
+        context="Preexisting retracted claim summary",
+        text=text_retracted,
+        score=5,
+    )
+
+    docs = Docs()
+    session = PQASession(question="Test question", contexts=[existing_context])
+
+    settings = Settings()
+    settings.evidence_retraction_filter = True
+    settings.retraction_action = "drop"
+
+    updated_session = await docs.aget_evidence(session, settings=settings)
+    assert len(updated_session.contexts) == 0

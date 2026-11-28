@@ -490,7 +490,7 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
         matches = [m for m in matches if m.doc.dockey not in self.deleted_dockeys]
         return matches[:k]
 
-    async def aget_evidence(
+    async def aget_evidence(  # noqa: PLR0912
         self,
         query: PQASession | str,
         settings: MaybeSettings = None,
@@ -509,6 +509,10 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
             if isinstance(query, str)
             else query
         )
+
+        retraction_filter = RetractionFilter.from_settings(evidence_settings)
+        if retraction_filter is not None and session.contexts:
+            session.contexts = retraction_filter.apply_to_contexts(session.contexts)
 
         if not self.docs and len(self.texts_index) == 0:
             return session
@@ -536,7 +540,6 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
             else matches
         )
 
-        retraction_filter = RetractionFilter.from_settings(evidence_settings)
         if retraction_filter is not None:
             matches = retraction_filter.apply_to_matches(matches)
 
