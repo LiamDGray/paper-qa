@@ -256,7 +256,9 @@ class AntiSynecdocheFilter:
                     setattr(warned_c, _IS_BOOK_REVIEW_ATTR, True)
                     setattr(warned_c, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG)
                     setattr(warned_c.text, _IS_BOOK_REVIEW_ATTR, True)
-                    setattr(warned_c.text, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG)
+                    setattr(
+                        warned_c.text, _SYNECDOCHE_WARN_ATTR, BOOK_REVIEW_WARNING_TAG
+                    )
                     output.append(warned_c)
                     continue
             output.append(c)
