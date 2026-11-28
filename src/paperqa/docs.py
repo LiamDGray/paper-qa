@@ -22,6 +22,7 @@ from lmi.utils import gather_with_concurrency
 from pydantic import BaseModel, ConfigDict, Field
 
 from paperqa.clients import DEFAULT_CLIENTS, DocMetadataClient
+from paperqa.contrib.context import extract_evidence_context
 from paperqa.core import llm_parse_json, map_fxn_summary
 from paperqa.llms import (
     NumpyVectorStore,
@@ -535,6 +536,28 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
             else matches
         )
 
+        candidate_matches: list[Text] = matches
+        if (
+            answer_config.evidence_fast_context_prefilter
+            or evidence_settings.evidence_fast_context_prefilter
+        ):
+            max_sents = (
+                answer_config.fast_context_max_sentences
+                or evidence_settings.fast_context_max_sentences
+            )
+            candidate_matches = [
+                m.model_copy(
+                    update={
+                        "text": extract_evidence_context(
+                            question=session.question,
+                            chunk_text=m.text,
+                            max_sentences=max_sents,
+                        )
+                    }
+                )
+                for m in matches
+            ]
+
         prompt_templates = None
         if not answer_config.evidence_skip_summary:
             if prompt_config.use_json:
@@ -566,7 +589,7 @@ class Docs(BaseModel):  # noqa: PLW1641  # TODO: add __hash__
                         skip_citation_strip=answer_config.skip_evidence_citation_strip,
                         evidence_text_only_fallback=answer_config.evidence_text_only_fallback,
                     )
-                    for m in matches
+                    for m in candidate_matches
                 ],
             )
 
