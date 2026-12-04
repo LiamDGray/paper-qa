@@ -14,6 +14,7 @@ from typing import (
     Any,
     ClassVar,
     Protocol,
+    Self,
     TypeAlias,
     assert_never,
     cast,
@@ -32,6 +33,7 @@ from pydantic import (
     computed_field,
     field_validator,
     model_serializer,
+    model_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
 from pydantic_core.core_schema import SerializationInfo
@@ -90,6 +92,9 @@ class AsyncContextSerializer(Protocol):
         question: str,
         pre_str: str | None,
     ) -> str: ...
+
+
+DEFAULT_FAST_CONTEXT_MAX_SENTENCES: int = 3
 
 
 class AnswerSettings(BaseModel):
@@ -159,6 +164,15 @@ class AnswerSettings(BaseModel):
     skip_evidence_citation_strip: bool = Field(
         default=False,
         description="Whether to skip stripping citations from evidence.",
+    )
+    evidence_fast_context_prefilter: bool = Field(
+        default=False,
+        description="Whether to pre-filter candidate text before summary mapping.",
+    )
+    fast_context_max_sentences: int = Field(
+        default=DEFAULT_FAST_CONTEXT_MAX_SENTENCES,
+        ge=1,
+        description="Maximum number of sentences for fast context extractor window.",
     )
 
 
@@ -829,6 +843,44 @@ class Settings(BaseSettings):
         ),
         exclude=True,
     )
+    evidence_fast_context_prefilter: bool = Field(
+        default=False,
+        description="Whether to pre-filter candidate text before summary mapping.",
+    )
+    fast_context_max_sentences: int = Field(
+        default=DEFAULT_FAST_CONTEXT_MAX_SENTENCES,
+        ge=1,
+        description="Maximum number of sentences for fast context extractor window.",
+    )
+
+    @model_validator(mode="after")
+    def _sync_fast_context_settings(self) -> Self:
+        if (
+            self.evidence_fast_context_prefilter
+            and not self.answer.evidence_fast_context_prefilter
+        ):
+            self.answer.evidence_fast_context_prefilter = (
+                self.evidence_fast_context_prefilter
+            )
+        elif (
+            self.answer.evidence_fast_context_prefilter
+            and not self.evidence_fast_context_prefilter
+        ):
+            self.evidence_fast_context_prefilter = (
+                self.answer.evidence_fast_context_prefilter
+            )
+        if (
+            self.fast_context_max_sentences != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+            and self.answer.fast_context_max_sentences
+            == DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+        ):
+            self.answer.fast_context_max_sentences = self.fast_context_max_sentences
+        elif (
+            self.answer.fast_context_max_sentences != DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+            and self.fast_context_max_sentences == DEFAULT_FAST_CONTEXT_MAX_SENTENCES
+        ):
+            self.fast_context_max_sentences = self.answer.fast_context_max_sentences
+        return self
 
     @computed_field  # type: ignore[prop-decorator]
     @property
